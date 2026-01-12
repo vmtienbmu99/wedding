@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Album Ảnh Cưới</title>
+  <style>
+    :root{
+      --bg-page:#f6ece6;
+      --title:#8b2b1c;
+      --card-radius:16px;
+      --shadow: 0 18px 40px rgba(0,0,0,.12);
+      --overlay: rgba(0,0,0,.82);
+      --thumbbar: rgba(0,0,0,.55);
+      --stroke: rgba(255,255,255,.15);
+      --active: #b80f13;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background: var(--bg-page);
+      color:#1d1d1d;
+    }
+
+    /* ======= OUTSIDE / ALBUM GRID ======= */
+    .album-wrap{
+      max-width: 1320px;
+      margin: 24px auto;
+      padding: 16px 18px 24px;
+    }
+
+    .album-title{
+      text-align:center;
+      font-family: "Georgia", serif;
+      font-weight: 800;
+      letter-spacing: .5px;
+      color: var(--title);
+      margin: 6px 0 18px;
+      font-size: clamp(22px, 2.5vw, 34px);
+    }
+
+    .album-grid{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .album-card{
+      background:#fff;
+      border-radius: var(--card-radius);
+      overflow:hidden;
+      box-shadow: var(--shadow);
+      position:relative;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .18s ease, box-shadow .18s ease;
+      height: 200px;
+    }
+
+    .album-card:hover{
+      transform: translateY(-2px);
+      box-shadow: 0 20px 52px rgba(0,0,0,.16);
+    }
+
+    .album-card img{
+      width:100%;
+      height:100%;
+      object-fit: cover;
+      display:block;
+    }
+
+    /* kiểu “+11” như ảnh ngoài */
+    .more-badge{
+      position:absolute;
+      inset:0;
+      background: rgba(0,0,0,.55);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size: 44px;
+      font-weight: 900;
+      color:#fff;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 1100px){
+      .album-grid{ grid-template-columns: repeat(2, 1fr); }
+      .album-card{ height: 220px; }
+    }
+    @media (max-width: 560px){
+      .album-grid{ grid-template-columns: 1fr; }
+      .album-card{ height: 240px; }
+    }
+
+    /* ======= MODAL VIEWER ======= */
+    .viewer{
+      position: fixed;
+      inset: 0;
+      display:none;
+      z-index: 9999;
+    }
+    .viewer.is-open{ display:block; }
+
+    .viewer__overlay{
+      position:absolute;
+      inset:0;
+      background: var(--overlay);
+    }
+
+    .viewer__close{
+      position:absolute;
+      right: 22px;
+      top: 18px;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(255,255,255,.08);
+      color:#fff;
+      font-size: 22px;
+      font-weight: 800;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      backdrop-filter: blur(6px);
+      transition: transform .12s ease, background .12s ease;
+      z-index: 3;
+    }
+    .viewer__close:hover{ transform: scale(1.05); background: rgba(255,255,255,.14); }
+
+    /* counter “3 / 15” */
+    .viewer__counter{
+      position:absolute;
+      left: 18px;
+      top: 18px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(0,0,0,.35);
+      color:#fff;
+      font-weight: 700;
+      font-size: 14px;
+      z-index: 3;
+      backdrop-filter: blur(6px);
+    }
+
+    /* main stage */
+    .viewer__stage{
+      position: absolute;
+      inset: 0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: 80px 16px 140px; /* chừa chỗ cho thumb bar */
+      z-index: 2;
+    }
+
+    .viewer__frame{
+      max-width: min(520px, 92vw);
+      max-height: min(680px, calc(100vh - 240px));
+      border-radius: 18px;
+      overflow:hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,.55);
+      background: rgba(0,0,0,.25);
+    }
+
+    .viewer__main{
+      width: 100%;
+      height: 100%;
+      display:block;
+      object-fit: cover;
+    }
+
+    /* arrows */
+    .viewer__arrow{
+      position:absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(255,255,255,.08);
+      color:#fff;
+      cursor:pointer;
+      z-index: 3;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size: 30px;
+      font-weight: 900;
+      backdrop-filter: blur(6px);
+      transition: transform .12s ease, background .12s ease;
+    }
+    .viewer__arrow:hover{
+      background: rgba(255,255,255,.14);
+      transform: translateY(-50%) scale(1.04);
+    }
+    .viewer__arrow--left{ left: 22px; }
+    .viewer__arrow--right{ right: 22px; }
+
+    /* thumbnail bar */
+    .viewer__thumbbar{
+      position:absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      width: min(1040px, 92vw);
+      background: var(--thumbbar);
+      border: 1px solid var(--stroke);
+      border-radius: 14px;
+      padding: 12px 12px;
+      z-index: 3;
+      backdrop-filter: blur(10px);
+    }
+
+    .thumbs{
+      display:flex;
+      gap: 10px;
+      overflow:auto;
+      padding-bottom: 4px;
+      scroll-behavior: smooth;
+    }
+    .thumbs::-webkit-scrollbar{ height: 8px; }
+    .thumbs::-webkit-scrollbar-thumb{
+      background: rgba(255,255,255,.18);
+      border-radius: 999px;
+    }
+
+    .thumb{
+      flex: 0 0 auto;
+      width: 72px;
+      height: 48px;
+      border-radius: 10px;
+      overflow:hidden;
+      border: 2px solid transparent;
+      cursor:pointer;
+      opacity: .85;
+      transition: opacity .12s ease, transform .12s ease, border-color .12s ease;
+      background: rgba(0,0,0,.25);
+    }
+    .thumb:hover{ opacity: 1; transform: translateY(-1px); }
+    .thumb.is-active{
+      border-color: var(--active);
+      opacity: 1;
+    }
+    .thumb img{
+      width:100%;
+      height:100%;
+      object-fit: cover;
+      display:block;
+    }
+
+    @media (max-width: 640px){
+      .viewer__arrow{ width: 48px; height: 48px; font-size: 26px; }
+      .thumb{ width: 64px; height: 44px; }
+      .viewer__stage{ padding: 70px 12px 150px; }
+    }
+  </style>
+</head>
+
+<body>
+  <section class="album-wrap">
+    <h2 class="album-title">Album Ảnh Cưới</h2>
+
+    <!-- Grid ngoài (giống ảnh 1) -->
+    <div class="album-grid" id="albumGrid">
+      <!-- JS sẽ render -->
+    </div>
+  </section>
+
+  <!-- Modal viewer (giống ảnh 2) -->
+  <div class="viewer" id="viewer" aria-hidden="true">
+    <div class="viewer__overlay" data-close></div>
+
+    <div class="viewer__counter" id="viewerCounter">1 / 1</div>
+    <button class="viewer__close" type="button" aria-label="Đóng" data-close>✕</button>
+
+    <button class="viewer__arrow viewer__arrow--left" type="button" aria-label="Trước" id="prevBtn">‹</button>
+    <button class="viewer__arrow viewer__arrow--right" type="button" aria-label="Sau" id="nextBtn">›</button>
+
+    <div class="viewer__stage">
+      <div class="viewer__frame">
+        <img class="viewer__main" id="viewerMain" src="" alt="Ảnh cưới" />
+      </div>
+    </div>
+
+    <div class="viewer__thumbbar">
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== DATA: thay mảng này bằng ảnh thật của bạn ======
+    const images = [
+      "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1525873765963-8931ab571545?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1520975682071-8d7c9d5f95d4?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1523428461295-92770e70d7ae?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1524502397800-2eeaad7c3fe5?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=80",
+      "https://images.unsplash.com/photo-1523428461295-92770e70d7ae?auto=format&fit=crop&w=1600&q=80",
+    ];
+
+    // ====== ELEMENTS ======
+    const albumGrid = document.getElementById("albumGrid");
+    const viewer = document.getElementById("viewer");
+    const viewerMain = document.getElementById("viewerMain");
+    const viewerCounter = document.getElementById("viewerCounter");
+    const thumbsEl = document.getElementById("thumbs");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    let currentIndex = 0;
+
+    // ====== RENDER GRID OUTSIDE ======
+    function renderOutsideGrid() {
+      // giống ảnh: hiển thị 4 ảnh đầu, ảnh thứ 4 có +N nếu còn
+      const show = Math.min(4, images.length);
+      albumGrid.innerHTML = "";
+
+      for (let i = 0; i < show; i++) {
+        const card = document.createElement("div");
+        card.className = "album-card";
+        card.dataset.index = String(i);
+
+        card.innerHTML = `
+          <img src="${images[i]}" alt="Ảnh ${i+1}" />
+          ${i === 3 && images.length > 4 ? `<div class="more-badge">+${images.length - 4}</div>` : ``}
+        `;
+
+        card.addEventListener("click", () => openViewer(i));
+        albumGrid.appendChild(card);
+      }
+    }
+
+    // ====== RENDER THUMBS ======
+    function renderThumbs() {
+      thumbsEl.innerHTML = "";
+      images.forEach((src, idx) => {
+        const t = document.createElement("div");
+        t.className = "thumb";
+        t.dataset.index = String(idx);
+        t.innerHTML = `<img src="${src}" alt="thumb ${idx+1}" />`;
+        t.addEventListener("click", () => setIndex(idx, true));
+        thumbsEl.appendChild(t);
+      });
+    }
+
+    function updateActiveThumb(scrollIntoView = false) {
+      const all = thumbsEl.querySelectorAll(".thumb");
+      all.forEach(el => el.classList.remove("is-active"));
+      const active = thumbsEl.querySelector(`.thumb[data-index="${currentIndex}"]`);
+      if (active) {
+        active.classList.add("is-active");
+        if (scrollIntoView) active.scrollIntoView({ behavior:"smooth", inline:"center", block:"nearest" });
+      }
+    }
+
+    // ====== VIEWER CONTROL ======
+    function setIndex(idx, scrollThumb = false) {
+      currentIndex = (idx + images.length) % images.length;
+      viewerMain.src = images[currentIndex];
+      viewerCounter.textContent = `${currentIndex + 1} / ${images.length}`;
+      updateActiveThumb(scrollThumb);
+    }
+
+    function openViewer(startIndex) {
+      viewer.classList.add("is-open");
+      viewer.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      setIndex(startIndex, true);
+    }
+
+    function closeViewer() {
+      viewer.classList.remove("is-open");
+      viewer.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    function next() { setIndex(currentIndex + 1, true); }
+    function prev() { setIndex(currentIndex - 1, true); }
+
+    // ====== EVENTS ======
+    prevBtn.addEventListener("click", prev);
+    nextBtn.addEventListener("click", next);
+
+    // click overlay hoặc nút X để đóng
+    viewer.addEventListener("click", (e) => {
+      if (e.target && e.target.matches("[data-close]")) closeViewer();
+    });
+
+    // keyboard
+    window.addEventListener("keydown", (e) => {
+      if (!viewer.classList.contains("is-open")) return;
+      if (e.key === "Escape") closeViewer();
+      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowLeft") prev();
+    });
+
+    // ====== INIT ======
+    renderOutsideGrid();
+    renderThumbs();
+  </script>
+</body>
+</html>
